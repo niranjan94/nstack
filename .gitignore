@@ -1,3 +1,6 @@
+# Skill eval workspaces (run artifacts, not source)
+skills/*-workspace/
+
 # Logs
 logs
 *.log
