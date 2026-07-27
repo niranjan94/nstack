@@ -8,9 +8,11 @@ Guidance on building agentic systems with Claude, covering long-horizon reasonin
 - [Context awareness and multi-window workflows](#context-awareness-and-multi-window-workflows)
 - [Multi-context window workflows](#multi-context-window-workflows)
 - [State management best practices](#state-management-best-practices)
+- [Long-run reliability](#long-run-reliability)
 - [Balancing autonomy and safety](#balancing-autonomy-and-safety)
 - [Research and information gathering](#research-and-information-gathering)
 - [Subagent orchestration](#subagent-orchestration)
+- [Verification: when to add it, when to remove it](#verification-when-to-add-it-when-to-remove-it)
 - [Chain complex prompts](#chain-complex-prompts)
 - [Reducing file creation](#reducing-file-creation)
 - [Preventing hard-coding and test-fixation](#preventing-hard-coding-and-test-fixation)
@@ -20,7 +22,9 @@ Guidance on building agentic systems with Claude, covering long-horizon reasonin
 
 ## Long-horizon reasoning and state tracking
 
-Claude's latest models excel at long-horizon tasks with exceptional state tracking. Claude maintains orientation across extended sessions by focusing on incremental progress -- making steady advances on a few things at a time rather than attempting everything at once.
+Claude's latest models excel at long-horizon tasks with exceptional state tracking. Claude maintains orientation across extended sessions by focusing on incremental progress -- making steady advances on a few things at a time rather than attempting everything at once. This capability especially emerges over multiple context windows or task iterations, where Claude works, saves state, and continues with a fresh context window.
+
+Fable 5 extends this furthest: multiday goal-directed runs with strong instruction retention. Individual requests on hard tasks can run for many minutes and autonomous runs for hours -- adjust client timeouts and consider async harness check-ins before migrating. See `prompting-fable-5.md`.
 
 ## Context awareness and multi-window workflows
 
@@ -35,6 +39,8 @@ autonomous as possible and complete tasks fully.
 ```
 
 The memory tool pairs naturally with context awareness for seamless context transitions.
+
+On Fable 5, avoid surfacing explicit remaining-token countdowns to the model where possible -- they can trigger premature wrap-up, handoff offers, or self-trimmed work. If the harness must show them, add: "You have ample context remaining. Do not stop, summarize, or suggest a new session on account of context limits."
 
 ## Multi-context window workflows
 
@@ -67,6 +73,7 @@ uncommitted work. Continue working systematically until complete.
 - **Unstructured text for progress notes** -- freeform notes for tracking general progress
 - **Git for state tracking** -- provides a log of what's been done and checkpoints. Claude performs especially well using git across sessions.
 - **Emphasize incremental progress** -- explicitly ask Claude to track progress and focus on incremental work
+- **Memory systems** -- Fable 5 performs particularly well when it can record lessons from previous runs, as simply as one Markdown file per lesson. See `prompting-fable-5.md` for the memory-system prompt.
 
 Example structured state:
 ```json
@@ -89,6 +96,23 @@ Session 3 progress:
 - Note: Do not remove tests as this could lead to missing functionality
 ```
 
+## Long-run reliability
+
+Two failure modes matter on long autonomous runs, and both are promptable:
+
+**Fabricated status reports.** Instruct the model to audit progress claims against actual tool results. In Anthropic's testing on Fable 5, this nearly eliminated fabricated status reports even on tasks designed to elicit them:
+
+```
+Before reporting progress, audit each claim against a tool result from this session. Only
+report work you can point to evidence for; if something is not yet verified, say so
+explicitly. Report outcomes faithfully: if tests fail, say so with the output; if a step was
+skipped, say that; when something is done and verified, state it plainly without hedging.
+```
+
+**Early stopping.** Deep into long sessions, the model can end a turn with a statement of intent instead of the corresponding tool call, or ask permission it doesn't need. For autonomous pipelines, add an operating-autonomously reminder ending with: "Before ending your turn, check your last paragraph. If it is a plan, a question, or a promise about work you have not done, do that work now with tool calls." Full version in `prompting-fable-5.md`.
+
+For long asynchronous agents whose UX depends on delivering content verbatim mid-task (partial deliverables, precise numbers), define a `send_to_user` tool -- tool inputs are never summarized. See `prompting-fable-5.md` for the schema and elicitation language.
+
 ## Balancing autonomy and safety
 
 Without guidance, current models (Opus 4.6 and later) may take hard-to-reverse actions (deleting files, force-pushing, posting to external services).
@@ -108,6 +132,8 @@ When encountering obstacles, do not use destructive actions as a shortcut. For e
 bypass safety checks (e.g. --no-verify) or discard unfamiliar files that may be in-progress work.
 ```
 
+Relatedly, Fable 5 can occasionally take unrequested-but-benign actions (drafting an email nobody asked for, defensive git-branch backups). State the boundaries: "When the user is describing a problem rather than requesting a change, the deliverable is your assessment. Report your findings and stop."
+
 ## Research and information gathering
 
 Claude's latest models demonstrate exceptional agentic search capabilities. For optimal research:
@@ -118,21 +144,22 @@ Claude's latest models demonstrate exceptional agentic search capabilities. For 
 
 ```
 Search for this information in a structured way. As you gather data, develop several
-competing hypotheses. Track your confidence levels in your progress notes. Regularly
-self-critique your approach and plan. Update a hypothesis tree or research notes file.
-Break down this complex research task systematically.
+competing hypotheses. Track your confidence levels in your progress notes to improve
+calibration. Regularly self-critique your approach and plan. Update a hypothesis tree or
+research notes file to persist information and provide transparency. Break down this
+complex research task systematically.
 ```
 
 ## Subagent orchestration
 
-Claude's latest models orchestrate subagents natively. They recognize when tasks benefit from delegation and do so proactively, without explicit instruction.
+Claude's latest models orchestrate subagents natively. They recognize when tasks benefit from delegation and do so proactively, without explicit instruction. Baseline appetite differs by model, so know which direction to steer:
 
-To take advantage:
-1. Have well-defined subagent tools available
-2. Let Claude orchestrate naturally -- it will delegate without explicit instruction
-3. Watch for overuse -- Opus 4.6 has a strong predilection for subagents and may spawn them where a simpler, direct approach (e.g. a direct grep) is faster and sufficient
+- **Opus 4.6** has a strong predilection for subagents and may spawn them where a direct approach (e.g., a grep) is faster and sufficient.
+- **Opus 5** delegates more readily than prior models, and coordinates teams well (writer-verifier patterns, few overwrite conflicts). Cap delegation for cost-sensitive workloads.
+- **Fable 5** is significantly more dependable at dispatching and sustaining parallel subagents. Use them frequently; prefer async orchestration (keep working while subagents run) over blocking; long-lived subagents that keep context across subtasks save cost via cache reads.
+- **Opus 4.8** spawns *fewer* subagents by default and needs explicit encouragement to fan out.
 
-If seeing excessive subagent use:
+To damp excessive delegation (Opus 4.6, general form):
 
 ```
 Use subagents when tasks can run in parallel, require isolated context, or involve
@@ -141,15 +168,32 @@ operations, single-file edits, or tasks where you need to maintain context acros
 work directly rather than delegating.
 ```
 
+Stronger damping for Opus 5:
+
+```
+Delegate to a subagent only for large tasks that are genuinely independent and
+parallelizable, such as a wide multi-file investigation. Do not delegate work you can finish
+yourself in a handful of tool calls, and do not use subagents to verify or double-check your
+own work. If one subagent can complete the task, use one rather than several, and keep spawn
+counts low.
+```
+
+## Verification: when to add it, when to remove it
+
+Verification guidance now cuts both ways:
+
+- **Add it for long runs on Fable 5:** separate, fresh-context verifier subagents outperform self-critique. "Establish a method for checking your own work at an interval of [X] as you build. Run this every [X interval], verifying your work with subagents against the specification."
+- **Remove it on Opus 5:** the model verifies and self-corrects without being told. Explicit verification instructions ("include a final verification step," "use a subagent to verify," "double-check your answer") cause over-verification -- more tokens and latency with no quality gain. Strip them from prompts and legacy harness scaffolding when migrating.
+
 ## Chain complex prompts
 
 With adaptive thinking and subagent orchestration, Claude handles most multi-step reasoning internally. Explicit prompt chaining (breaking into sequential API calls) is still useful when you need to inspect intermediate outputs or enforce a specific pipeline.
 
-Most common pattern: **self-correction** -- generate draft, review against criteria, refine. Each step as a separate API call for logging, evaluation, or branching.
+Most common pattern: **self-correction** -- generate draft, review against criteria, refine. Each step as a separate API call for logging, evaluation, or branching. (On Opus 5, self-correction happens unprompted within a single call; reserve the explicit chain for when you need the intermediate artifacts.)
 
 ## Reducing file creation
 
-Claude may create temporary files as a "scratchpad" during iteration. To minimize:
+Claude may create temporary files as a "scratchpad" during iteration, which can improve outcomes for agentic coding. To minimize leftovers:
 
 ```
 If you create any temporary new files, scripts, or helper files for iteration, clean up

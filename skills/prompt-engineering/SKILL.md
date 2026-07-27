@@ -1,33 +1,42 @@
 ---
 name: prompt-engineering
 description: >
-  Comprehensive guide to prompt engineering for Claude's latest models (Opus 4.8, Sonnet 5, Haiku 4.5,
-  and the Fable 5 / Mythos 5 family). Use this skill whenever the user asks about writing, improving, or
+  Comprehensive guide to prompt engineering for Claude's latest models (Fable 5 / Mythos 5, Opus 5,
+  Opus 4.8, Sonnet 5, Haiku 4.5). Use this skill whenever the user asks about writing, improving, or
   debugging prompts for the Claude API, building system prompts, optimizing tool use, configuring
   thinking/effort, structuring agentic systems, or migrating prompts between any Claude model versions.
   Also trigger when the user mentions "prompt engineering", "system prompt", "few-shot examples", "prompt
   optimization", "Claude API prompting", "prompt best practices", "adaptive thinking", "effort", "xhigh
-  effort", "structured outputs", or asks how to get better results from Claude -- even if they don't use
-  those exact terms.
+  effort", "structured outputs", "over-verification", "subagent spawning", "code review recall", or asks
+  how to get better results from Claude -- even if they don't use those exact terms.
 ---
 
 # Prompt Engineering for Claude
 
-This skill covers prompt engineering techniques for Claude's latest models: Claude Opus 4.8, Claude Sonnet 5, Claude Haiku 4.5, and the Claude Fable 5 / Mythos 5 family. Use it to help users write, improve, debug, or migrate prompts for the Claude API.
+This skill covers prompt engineering techniques for Claude's latest models: the Claude Fable 5 / Mythos 5 family, Claude Opus 5, Claude Opus 4.8, Claude Sonnet 5, and Claude Haiku 4.5. Use it to help users write, improve, debug, or migrate prompts for the Claude API.
 
-The general principles below apply across all current models. A few models have behavior distinct enough that Anthropic maintains dedicated guidance pages -- Claude Fable 5 / Mythos 5, Claude Sonnet 5, and Claude Opus 4.8 -- covering response length, effort/thinking-depth calibration, tool-use triggering, literal instruction following, subagent control, and design defaults. Point users to those pages when they need model-specific tuning beyond what's here.
+The general principles below apply across all current models. Four models have behavior distinct enough to warrant dedicated per-model guidance, bundled as reference files in this skill (see below). Anthropic's docs follow the same structure: model-specific guidance first, general techniques second, migration last.
 
 ## How to use this skill
 
-The core principles below cover the most common prompting patterns. For deeper dives into specific topics, read the relevant reference file:
+The core principles below cover the most common prompting patterns. For deeper dives, read the relevant reference file:
 
-- `references/output-formatting.md` -- Communication style, markdown control, LaTeX, document creation, prefill migration
-- `references/tool-use.md` -- Explicit action prompts, parallel tool calling, proactive vs conservative action
-- `references/thinking-reasoning.md` -- Adaptive thinking, extended thinking, effort parameter, overthinking control
+**Per-model guidance** (read when the user targets a specific model):
+
+- `references/prompting-fable-5.md` -- Fable 5 / Mythos 5: effort levels, long runs, grounded progress claims, memory systems, parallel subagents, send-to-user tool, `reasoning_extraction` refusals
+- `references/prompting-opus-5.md` -- Opus 5: response verbosity, over-verification, task scoping, subagent damping, self-correction, thinking-disabled artifacts
+- `references/prompting-opus-4-8.md` -- Opus 4.8: effort calibration, tool-use triggering, literal instruction following, design house style, code review harnesses
+- `references/prompting-sonnet-5.md` -- Sonnet 5: adaptive-thinking-on default, effort mapping from Sonnet 4.6, new tokenizer, sampling parameter removal
+
+**Topic guidance** (read based on the user's question):
+
+- `references/output-formatting.md` -- Communication style, verbosity control, progress updates, markdown control, LaTeX, prefill migration
+- `references/tool-use.md` -- Explicit action prompts, parallel tool calling, tool-use triggering by model, code review harnesses
+- `references/thinking-reasoning.md` -- Adaptive thinking, per-model thinking defaults, effort parameter, overthinking control
 - `references/agentic-systems.md` -- Long-horizon reasoning, state tracking, subagent orchestration, safety, research patterns
-- `references/migration-guide.md` -- Migrating between Claude model generations, effort settings, `budget_tokens` deprecation
+- `references/migration-guide.md` -- Migrating between Claude model generations, `budget_tokens` status, tokenizer and sampling changes
 
-Read these on demand based on the user's question. Do not load all of them upfront.
+Read these on demand. Do not load all of them upfront.
 
 ---
 
@@ -69,7 +78,7 @@ More effective:
 Your response will be read aloud by a text-to-speech engine, so never use ellipses since the text-to-speech engine will not know how to pronounce them.
 ```
 
-Claude is smart enough to generalize from the explanation -- it will likely avoid other TTS-unfriendly punctuation too.
+Claude is smart enough to generalize from the explanation -- it will likely avoid other TTS-unfriendly punctuation too. This matters even more on Fable 5, which performs measurably better when it understands the intent behind a request: "I'm working on [the larger task] for [who it's for]. They need [what the output enables]. With that in mind: [request]."
 
 ### 3. Use examples (few-shot prompting)
 
@@ -79,6 +88,8 @@ Make examples:
 - **Relevant** -- mirror the actual use case
 - **Diverse** -- cover edge cases; vary enough to avoid unintended pattern-matching
 - **Structured** -- wrap in `<example>` tags (multiple in `<examples>`) so Claude distinguishes them from instructions
+
+For style and verbosity steering, positive examples showing the communication you want tend to be more effective than instructions about what not to do.
 
 ### 4. Structure with XML tags
 
@@ -93,7 +104,7 @@ A role in the system prompt focuses behavior and tone:
 
 ```python
 client.messages.create(
-    model="claude-opus-4-8",
+    model="claude-opus-5",
     max_tokens=1024,
     system="You are a helpful coding assistant specializing in Python.",
     messages=[{"role": "user", "content": "How do I sort a list of dictionaries by key?"}],
@@ -121,17 +132,17 @@ When working with large documents:
 For apps that need Claude to identify itself or use specific model strings:
 
 ```
-The assistant is Claude, created by Anthropic. The current model is Claude Opus 4.8.
+The assistant is Claude, created by Anthropic. The current model is Claude Opus 5.
 ```
 
 For LLM-powered apps needing model strings:
 
 ```
-When an LLM is needed, please default to Claude Opus 4.8 unless the user requests
-otherwise. The exact model string for Claude Opus 4.8 is claude-opus-4-8.
+When an LLM is needed, please default to Claude Opus 5 unless the user requests
+otherwise. The exact model string for Claude Opus 5 is claude-opus-5.
 ```
 
-Available model IDs: `claude-opus-4-8`, `claude-sonnet-5`, `claude-haiku-4-5-20251001`, `claude-fable-5`.
+Available model IDs: `claude-fable-5`, `claude-opus-5`, `claude-opus-4-8`, `claude-sonnet-5`, `claude-haiku-4-5-20251001`.
 
 ---
 
@@ -173,6 +184,26 @@ Keep solutions simple and focused:
 - Don't create helpers or abstractions for one-time operations.
 ```
 
+### Constrain task scope (Opus 5, Fable 5)
+
+```
+Deliver what was asked, at the scope intended. Make routine judgment calls yourself, and check
+in only when different readings of the request would lead to materially different work. If the
+request seems mistaken or a better approach exists, say so in a sentence and continue with the
+task as asked rather than quietly narrowing, widening, or transforming it.
+```
+
+### Ground progress claims in long runs (Fable 5)
+
+```
+Before reporting progress, audit each claim against a tool result from this session. Only
+report work you can point to evidence for; if something is not yet verified, say so
+explicitly. Report outcomes faithfully: if tests fail, say so with the output; if a step was
+skipped, say that; when something is done and verified, state it plainly without hedging.
+```
+
+In Anthropic's testing this nearly eliminated fabricated status reports, even on tasks designed to elicit them.
+
 ### Minimize hallucinations in agentic coding
 
 ```xml
@@ -201,8 +232,8 @@ steps before proceeding. Use your thinking to plan and iterate based on this new
 
 To reduce excessive thinking:
 ```
-Extended thinking adds latency and should only be used when it will meaningfully improve
-answer quality -- typically for problems that require multi-step reasoning. When in doubt,
+Thinking adds latency and should only be used when it will meaningfully improve
+answer quality -- typically for problems that require multistep reasoning. When in doubt,
 respond directly.
 ```
 
@@ -231,25 +262,30 @@ as possible.
 
 ```xml
 <frontend_aesthetics>
-Avoid generic "AI slop" aesthetics. Make creative, distinctive frontends.
-Focus on: typography (avoid generic fonts), color (commit to a cohesive aesthetic),
-motion (CSS animations, staggered reveals), backgrounds (gradients, patterns, depth).
-Interpret creatively and make unexpected choices.
+NEVER use generic AI-generated aesthetics like overused font families (Inter, Roboto, Arial,
+system fonts), cliched color schemes (particularly purple gradients on white or dark
+backgrounds), predictable layouts and component patterns, and cookie-cutter design that lacks
+context-specific character. Use unique fonts, cohesive colors and themes, and animations for
+effects and micro-interactions.
 </frontend_aesthetics>
 ```
+
+Current models need less of this than earlier ones; for open-ended briefs, having the model propose 3-4 distinct visual directions before building reliably breaks its default house style. See the per-model files for design defaults.
 
 ---
 
 ## Key behavioral notes for current models
 
-These behavioral traits of the current generation (Opus 4.5 through 4.8, Sonnet 4.6/5, Haiku 4.5, Fable 5 / Mythos 5) affect prompt design:
+These behavioral traits of the current generation affect prompt design:
 
-1. **More concise by default** -- may skip verbal summaries after tool calls. If you want summaries, ask explicitly.
+1. **Length calibrated to task, not fixed** -- most current models give shorter answers on simple lookups and longer ones on open-ended analysis, and may skip verbal summaries after tool calls. **Opus 5 is the exception:** its user-facing responses run longer than prior models', and effort does not reliably shorten visible output. Prompt explicitly for conciseness. See `references/prompting-opus-5.md`.
 2. **Prefilled responses no longer supported** -- starting with the Claude 4.6 models and Claude Mythos Preview, prefilling the last assistant turn returns a 400 error. Use structured outputs, XML tags, or direct instructions instead. See `references/output-formatting.md`.
-3. **Adaptive thinking** -- Opus 4.6/4.7/4.8 and Sonnet 4.6 use `thinking: {type: "adaptive"}` and control depth via the `effort` parameter instead of manual `budget_tokens`. On Fable 5 / Mythos 5, thinking is always on and adaptive is the only mode. `budget_tokens` is deprecated and returns a 400 error on Opus 4.7+, Fable 5, and Mythos 5. See `references/thinking-reasoning.md`.
-4. **Precise instruction following on tool use** -- "can you suggest changes" yields suggestions, not edits; be explicit when you want action. Prompts that previously fought undertriggering may now cause overtriggering, so dial back "MUST use this tool" language.
-5. **Strong subagent instincts** -- may spawn subagents when a direct approach would suffice. Guide when subagents are/aren't warranted. See `references/agentic-systems.md`.
-6. **Overengineering tendency** -- may add abstractions, extra files, or flexibility that wasn't requested. Use the minimize-overengineering prompt pattern above.
+3. **Thinking defaults vary by model** -- Opus 4.6 through 4.8 and Sonnet 4.6: thinking off unless set. Opus 5 and Sonnet 5: adaptive thinking on by default (Opus 5 can disable it only at effort `high` or lower). Fable 5 / Mythos 5: always on, adaptive only. `budget_tokens` returns a 400 error on Opus 4.7+, Opus 5, Sonnet 5, Fable 5, and Mythos 5. See `references/thinking-reasoning.md`.
+4. **Literal instruction following** -- "can you suggest changes" yields suggestions, not edits. Review prompts saying "only report high-severity issues" reduce measured recall because the model actually obeys them; ask for full coverage and filter downstream. Prompts that previously fought undertriggering may now cause overtriggering, so dial back "MUST use this tool" language.
+5. **Verification is built in on the newest models** -- Opus 5 verifies and self-corrects without being told. Remove "double-check your answer" and "add a final verification step" instructions when migrating to it; they compound with built-in behavior and waste tokens.
+6. **Subagent instincts differ by model** -- Opus 4.6, Opus 5, and Fable 5 delegate readily (Opus 5 may need damping; Fable 5 handles parallel subagents dependably and benefits from async orchestration); Opus 4.8 spawns fewer by default and needs encouragement. See `references/agentic-systems.md`.
+7. **Overengineering tendency** -- may add abstractions, extra files, or flexibility that wasn't requested, especially at higher effort. Use the minimize-overengineering pattern above.
+8. **Old scaffolding can hurt** -- skills and prompts written for prior models are often too prescriptive for Fable 5 and can degrade output quality. Forced interim status messages ("summarize after every 3 tool calls") are unnecessary on Opus 4.8 and Sonnet 5. Re-evaluate carried-over instructions rather than porting them wholesale.
 
 ---
 
@@ -258,7 +294,7 @@ These behavioral traits of the current generation (Opus 4.5 through 4.8, Sonnet 
 When helping a user with prompts:
 
 1. **Understand their goal** -- what model, what task, what integration (API, Claude Code, chat)?
-2. **Diagnose the issue** -- is the output too verbose? Wrong format? Not using tools? Hallucinating? Refusing?
-3. **Apply the relevant principle** -- start with core principles, then check reference files for the specific domain.
+2. **Diagnose the issue** -- is the output too verbose? Wrong format? Not using tools? Hallucinating? Over-verifying? Refusing?
+3. **Apply the relevant principle** -- start with core principles, then check the per-model file for their target model, then topic references for the specific domain.
 4. **Show, don't just tell** -- provide a concrete rewritten prompt, not just abstract advice. Explain what changed and why.
-5. **Consider the model** -- techniques differ between Opus 4.8, Sonnet 5, Haiku 4.5, and the Fable 5 / Mythos 5 family. Check `references/migration-guide.md` for model-specific guidance.
+5. **Consider the model** -- techniques differ between Fable 5, Opus 5, Opus 4.8, Sonnet 5, and Haiku 4.5. Effort recommendations, thinking defaults, and subagent behavior all vary. Check the per-model reference files and `references/migration-guide.md`.

@@ -1,25 +1,28 @@
 # Migration Guide
 
-Guidance for migrating prompts between Claude generations, up through Opus 4.8, Sonnet 5, and the Fable 5 / Mythos 5 family.
+Guidance for migrating prompts between Claude generations, up through Opus 5, Sonnet 5, and the Fable 5 / Mythos 5 family.
 
 ## Table of contents
 
-- [Model-specific guidance pages](#model-specific-guidance-pages)
+- [Per-model guidance files](#per-model-guidance-files)
 - [General migration to the current generation](#general-migration-to-the-current-generation)
 - [budget_tokens across models](#budget_tokens-across-models)
-- [Sonnet migrations (4.5 -> 4.6 -> 5)](#sonnet-migrations-45---46---5)
+- [Migrating to Claude Opus 5 from Opus 4.8](#migrating-to-claude-opus-5-from-opus-48)
+- [Migrating to Claude Sonnet 5 from Sonnet 4.6 or earlier](#migrating-to-claude-sonnet-5-from-sonnet-46-or-earlier)
+- [Migrating to Claude Fable 5 / Mythos 5](#migrating-to-claude-fable-5--mythos-5)
+- [Sonnet 4.5 to 4.6](#sonnet-45-to-46)
 - [Vision capabilities](#vision-capabilities)
-- [Frontend design](#frontend-design)
 
 ---
 
-## Model-specific guidance pages
+## Per-model guidance files
 
-A few models behave distinctly enough that Anthropic maintains dedicated prompting pages. When a user needs tuning beyond the general principles here, point them to the page for their target model:
+Four models behave distinctly enough to warrant dedicated guidance, bundled in this skill:
 
-- **Claude Fable 5 / Mythos 5** -- effort levels, instruction following, long-run progress claims, memory systems, and the `reasoning_extraction` refusal category.
-- **Claude Sonnet 5** -- response length, effort/thinking-depth calibration, tool-use triggering, literal instruction following, design and frontend defaults.
-- **Claude Opus 4.8** -- response length, effort/thinking-depth calibration, tool-use triggering, literal instruction following, subagent control, design and frontend defaults.
+- `prompting-fable-5.md` -- Fable 5 / Mythos 5: effort levels, instruction following, long-run progress claims, memory systems, `reasoning_extraction` refusals
+- `prompting-opus-5.md` -- Opus 5: response verbosity, over-verification, task scoping, subagent damping, thinking-disabled artifacts
+- `prompting-opus-4-8.md` -- Opus 4.8: effort calibration, tool-use triggering, literal instruction following, design defaults, code review harnesses
+- `prompting-sonnet-5.md` -- Sonnet 5: adaptive-thinking default, effort mapping, new tokenizer, sampling parameter removal
 
 ## General migration to the current generation
 
@@ -31,7 +34,7 @@ Key changes when migrating from earlier generations:
 
 3. **Request features explicitly** -- animations and interactive elements should be explicitly requested.
 
-4. **Update thinking configuration** -- current models use adaptive thinking (`thinking: {type: "adaptive"}`) with the `effort` parameter instead of manual `budget_tokens`. See the boundary table below.
+4. **Update thinking configuration** -- current models use adaptive thinking (`thinking: {type: "adaptive"}`) with the `effort` parameter instead of manual `budget_tokens`. See the table below and `thinking-reasoning.md` for per-model defaults.
 
 5. **Migrate away from prefilled responses** -- no longer supported starting with the Claude 4.6 models and Mythos Preview (returns a 400 error). See `output-formatting.md` for alternatives.
 
@@ -45,78 +48,45 @@ Key changes when migrating from earlier generations:
 |--------|------------------------|
 | Sonnet 4.5 and earlier | Supported (manual extended thinking) |
 | Opus 4.6, Sonnet 4.6 | Functional but deprecated; prefer adaptive thinking |
-| Opus 4.7, Opus 4.8, Fable 5, Mythos 5 | Returns a 400 error; use `effort` for depth and `max_tokens` for a hard ceiling |
+| Opus 4.7, Opus 4.8, Opus 5, Sonnet 5, Fable 5, Mythos 5 | Returns a 400 error; use `effort` for depth and `max_tokens` for a hard ceiling |
 
-## Sonnet migrations (4.5 -> 4.6 -> 5)
+## Migrating to Claude Opus 5 from Opus 4.8
 
-Claude Sonnet 5 has its own dedicated prompting page (see above) covering response length, effort calibration, and tool-use triggering; consult it when moving from Sonnet 4.6 to Sonnet 5. The Sonnet 4.5 to 4.6 guidance below remains valid for that hop.
+Opus 5 performs well out of the box on existing Opus 4.8 prompts. Changes worth making:
 
-Sonnet 4.6 defaults to effort level `high` (Sonnet 4.5 had no effort parameter). You may experience higher latency with the default.
+1. **Thinking is on by default.** Requests without a `thinking` field run with adaptive thinking. Disabling thinking is only possible at effort `high` or lower, and running disabled risks visible-output artifacts (tool calls as text, internal XML tags) -- prefer thinking on at lower effort. See `prompting-opus-5.md`.
+2. **Remove verification and double-check instructions.** Opus 5 verifies and self-corrects unprompted; carried-over instructions cause over-verification and wasted tokens. Remove rather than rewrite.
+3. **Prompt for conciseness explicitly.** Default responses run longer, and effort does not reliably shorten visible output (it controls thinking). Add length calibration for both conversation and written deliverables.
+4. **Re-run an effort sweep.** `low` and `medium` produce strong quality at a fraction of the cost; effort defaults carried over from prior models are probably wrong.
+5. **Damp subagent spawning** if cost-sensitive -- Opus 5 delegates more readily.
+6. **1M token context window** is now both the default and maximum.
+7. **Review-harness recall:** ask for full coverage and filter downstream; conservative reporting instructions are followed literally. See `tool-use.md`.
 
-### Recommended effort settings
+## Migrating to Claude Sonnet 5 from Sonnet 4.6 or earlier
 
-| Setting | Use case |
-|---------|----------|
-| `medium` | Most applications |
-| `low` | High-volume or latency-sensitive workloads |
+1. **Adaptive thinking is on by default** (Sonnet 4.6 ran without thinking when the field was omitted). To disable: `thinking: {type: "disabled"}`. If you ran 4.6 with thinking off, try thinking on at lower effort instead.
+2. **Manual extended thinking is removed** -- `budget_tokens` returns a 400 error.
+3. **Sampling parameters are not accepted** -- `temperature`, `top_p`, or `top_k` at non-default values return a 400 error. Remove them; steer tone and variety via the system prompt (e.g., propose-N-design-directions for frontend variety).
+4. **New tokenizer: ~30% more tokens for the same text.** Revisit `max_tokens` limits tuned for 4.6 -- they may truncate equivalent output. `max_tokens` caps thinking plus response text.
+5. **Effort mapping:** Sonnet 5 at `medium` is comparable to 4.6 at `high`; Sonnet 5 at `high` is comparable to 4.6 at `max`. Benchmark by observed thinking length, not effort name.
+6. **More agentic by default** -- reaches for tools and self-verification loops more readily; with thinking disabled, tool triggering drops.
 
-Set a large max output token budget (64k recommended) at medium or high effort to give room for thinking.
+## Migrating to Claude Fable 5 / Mythos 5
 
-**When to use Opus instead:** For the hardest, longest-horizon problems (large-scale migrations, deep research, extended autonomous work), reach for the current Opus (4.8).
+1. **Adaptive thinking only, always on.** Thinking output is summarized-only; no extended thinking budgets.
+2. **Longer turns.** Requests can run many minutes at higher effort; autonomous runs for hours. Adjust client timeouts, streaming, and progress UX; consider async check-ins over blocking.
+3. **Handle refusals.** Safety classifiers target offensive cybersecurity, biology/life-sciences content, and reasoning extraction; benign work can trigger them. Configure fallback to Opus 4.8 and handle `stop_reason: "refusal"`.
+4. **Audit for show-your-thinking instructions.** Prompts telling the model to echo or explain its internal reasoning as response text can trigger `reasoning_extraction` refusals. Read structured `thinking` blocks instead.
+5. **Refactor prescriptive skills and prompts.** Instructions written for prior models are often too prescriptive and can degrade output; test whether default behavior is better before porting them.
+6. **Start harder.** Assign tasks above what you'd give prior models; testing only simple workloads undersells the capability range.
 
-### If not using extended thinking
+See `prompting-fable-5.md` for the full pattern catalog (progress grounding, memory systems, send-to-user tool, parallel subagents).
 
-Continue without it. Explicitly set effort to the appropriate level. At `low` effort with thinking disabled, expect similar or better performance relative to Sonnet 4.5 with no extended thinking.
+## Sonnet 4.5 to 4.6
 
-```python
-client.messages.create(
-    model="claude-sonnet-4-6",
-    max_tokens=8192,
-    thinking={"type": "disabled"},
-    output_config={"effort": "low"},
-    messages=[{"role": "user", "content": "..."}],
-)
-```
+Sonnet 4.6 defaults to effort level `high` (Sonnet 4.5 had no effort parameter). You may experience higher latency with the default; `medium` suits most applications, `low` for high-volume or latency-sensitive workloads. Set a large max output token budget (64k recommended) at medium or high effort.
 
-### If using extended thinking
-
-Extended thinking continues to be supported with no changes needed. Keep thinking budget around 16k tokens -- most tasks don't use that much, but it provides headroom.
-
-**For coding use cases** (agentic coding, tool-heavy workflows):
-
-Start with `medium` effort. Reduce to `low` if latency is too high. Increase to `high` or switch to Opus 4.8 for higher intelligence.
-
-```python
-client.messages.create(
-    model="claude-sonnet-4-6",
-    max_tokens=16384,
-    thinking={"type": "enabled", "budget_tokens": 16384},
-    output_config={"effort": "medium"},
-    messages=[{"role": "user", "content": "..."}],
-)
-```
-
-**For chat and non-coding use cases:**
-
-Start with `low` effort. Increase to `medium` if more depth is needed.
-
-```python
-client.messages.create(
-    model="claude-sonnet-4-6",
-    max_tokens=8192,
-    thinking={"type": "enabled", "budget_tokens": 16384},
-    output_config={"effort": "low"},
-    messages=[{"role": "user", "content": "..."}],
-)
-```
-
-### When to try adaptive thinking
-
-Consider adaptive thinking instead of `budget_tokens` for:
-
-- **Autonomous multi-step agents** -- coding agents, data analysis pipelines, bug finding. Start at `high` effort, scale down to `medium` if needed.
-- **Computer use agents** -- best-in-class accuracy on computer use evaluations.
-- **Bimodal workloads** -- mix of easy and hard tasks where adaptive skips thinking on simple queries.
+`budget_tokens` still works on 4.6 but is deprecated -- prefer adaptive thinking:
 
 ```python
 client.messages.create(
@@ -128,30 +98,16 @@ client.messages.create(
 )
 ```
 
+Adaptive thinking is particularly worthwhile for autonomous multi-step agents, computer use agents, and bimodal workloads (mix of easy and hard tasks where adaptive skips thinking on simple queries).
+
+**When to use Opus instead:** for the hardest, longest-horizon problems (large-scale migrations, deep research, extended autonomous work), reach for Opus 5 or Fable 5.
+
 ## Vision capabilities
 
-The current Opus models (4.5 through 4.8) have improved vision, especially with multiple images, and these gains carry over to computer use. They can analyze videos by breaking them into frames.
+The current Opus models have improved vision, especially with multiple images, and these gains carry over to computer use. They can analyze videos by breaking them into frames.
 
-Effective technique: give Claude a crop tool or skill. Testing shows consistent uplift when Claude can "zoom" into relevant regions of an image.
+- **Crop tools give consistent uplift.** Give Claude a crop tool or skill so it can "zoom" into relevant regions. Fable 5 is explicitly trained to use bash and crop tools on flipped, blurry, or noisy images.
+- **Opus 5:** strong on charts, documents, diagrams, and UI replication. Re-validate prompt-side vision workarounds tuned for prior models -- they may no longer be needed. Iterative analyze-crop-verify tool loops are a more cost-effective lever than thinking alone.
+- **Computer use:** works up to 2576px / 3.75MP; 1080p balances performance and cost, 720p or 1366x768 for cost-sensitive workloads.
 
-## Frontend design
-
-The current Opus models (4.5 through 4.8) excel at building complex web applications with strong frontend design. Without guidance, they may default to generic patterns ("AI slop" aesthetic).
-
-```xml
-<frontend_aesthetics>
-Avoid generic "AI slop" aesthetics. Make creative, distinctive frontends that surprise
-and delight.
-
-Focus on:
-- Typography: Choose beautiful, unique fonts. Avoid Arial, Inter, Roboto, system fonts.
-- Color & Theme: Commit to a cohesive aesthetic. CSS variables for consistency. Dominant
-  colors with sharp accents. Draw from IDE themes and cultural aesthetics.
-- Motion: CSS animations, micro-interactions. Staggered reveals on page load.
-- Backgrounds: Atmosphere and depth. Layer gradients, geometric patterns, contextual effects.
-
-Avoid: overused font families, purple gradients on white, predictable layouts, cookie-cutter
-design. Vary between light/dark themes, different fonts, different aesthetics. Avoid
-converging on common choices (Space Grotesk, etc.) across generations.
-</frontend_aesthetics>
-```
+For frontend design defaults and the anti-"AI slop" snippet, see the per-model files (`prompting-opus-4-8.md`, `prompting-sonnet-5.md`).

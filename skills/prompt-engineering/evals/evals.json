@@ -3,7 +3,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "I'm building a Slack bot that reviews pull requests using the Claude API. It should read the diff, check for common issues (security, performance, style), and post a summary comment. I need a good system prompt for it. The bot uses claude-sonnet-4-6 with tool use for reading files and posting comments. Right now the responses are kind of generic and miss subtle bugs.",
+      "prompt": "I'm building a Slack bot that reviews pull requests using the Claude API. It should read the diff, check for common issues (security, performance, style), and post a summary comment. I need a good system prompt for it. The bot uses claude-sonnet-5 with tool use for reading files and posting comments. Right now the responses are kind of generic and miss subtle bugs.",
       "expected_output": "A well-structured system prompt that uses role-setting, XML tags for organizing the diff context, explicit instructions for what to check, and guidance on output format. Should reference appropriate model configuration (effort, thinking) for a code review task.",
       "files": [],
       "expectations": [
@@ -31,16 +31,17 @@
     },
     {
       "id": 3,
-      "prompt": "I have a working agentic coding assistant built on claude-sonnet-4-5-20250929 with extended thinking (budget_tokens: 32000). It uses tool_use for file operations and runs autonomously for up to 30 minutes on complex refactoring tasks. I want to migrate to claude-sonnet-4-6. What do I need to change? Here's my current setup:\n\n```python\nresponse = client.messages.create(\n    model='claude-sonnet-4-5-20250929',\n    max_tokens=64000,\n    thinking={'type': 'enabled', 'budget_tokens': 32000},\n    system='You are an expert software engineer. ALWAYS use the read_file tool before making changes. You MUST be thorough in your analysis.',\n    messages=messages,\n    tools=tools,\n)\n```",
+      "prompt": "I have a working agentic coding assistant built on claude-sonnet-4-5-20250929 with extended thinking (budget_tokens: 32000) and temperature=0.7. It uses tool_use for file operations and runs autonomously for up to 30 minutes on complex refactoring tasks. I want to migrate to claude-sonnet-5. What do I need to change? Here's my current setup:\n\n```python\nresponse = client.messages.create(\n    model='claude-sonnet-4-5-20250929',\n    max_tokens=64000,\n    temperature=0.7,\n    thinking={'type': 'enabled', 'budget_tokens': 32000},\n    system='You are an expert software engineer. ALWAYS use the read_file tool before making changes. You MUST be thorough in your analysis.',\n    messages=messages,\n    tools=tools,\n)\n```",
       "expected_output": "Step-by-step migration guidance with concrete code snippet showing updated configuration.",
       "files": [],
       "expectations": [
-        "The response includes updating the model string to claude-sonnet-4-6",
-        "The response addresses thinking configuration (recommends adaptive thinking or adjusted extended thinking)",
-        "The response recommends setting an effort level appropriate for coding (medium or high)",
-        "The response identifies the ALWAYS/MUST language as problematic for Claude 4.6 and suggests toning it down",
-        "The response includes a concrete rewritten code snippet showing the migrated configuration",
-        "The response mentions subagent behavior considerations for long-running autonomous tasks"
+        "The response includes updating the model string to claude-sonnet-5",
+        "The response addresses thinking configuration (budget_tokens returns a 400 error on Sonnet 5; adaptive thinking is on by default, control depth with effort)",
+        "The response flags that temperature (and top_p/top_k) at non-default values returns a 400 error on Sonnet 5 and must be removed",
+        "The response recommends an appropriate effort level for coding and mentions the effort mapping or the need to re-tune (Sonnet 5 medium is comparable to 4.6 high)",
+        "The response mentions the new tokenizer producing roughly 30% more tokens, so max_tokens limits may need revisiting",
+        "The response identifies the ALWAYS/MUST language as likely to cause overtriggering on current models and suggests toning it down",
+        "The response includes a concrete rewritten code snippet showing the migrated configuration"
       ]
     }
   ]
