@@ -1,17 +1,21 @@
 ---
 name: prompt-engineering
 description: >
-  Comprehensive guide to prompt engineering for Claude's latest models (Opus 4.6, Sonnet 4.6, Haiku 4.5).
-  Use this skill whenever the user asks about writing, improving, or debugging prompts for the Claude API,
-  building system prompts, optimizing tool use, configuring thinking/effort, structuring agentic systems,
-  or migrating prompts between Claude model versions. Also trigger when the user mentions "prompt engineering",
-  "system prompt", "few-shot examples", "prompt optimization", "Claude API prompting", "prompt best practices",
-  or asks how to get better results from Claude -- even if they don't use those exact terms.
+  Comprehensive guide to prompt engineering for Claude's latest models (Opus 4.8, Sonnet 5, Haiku 4.5,
+  and the Fable 5 / Mythos 5 family). Use this skill whenever the user asks about writing, improving, or
+  debugging prompts for the Claude API, building system prompts, optimizing tool use, configuring
+  thinking/effort, structuring agentic systems, or migrating prompts between any Claude model versions.
+  Also trigger when the user mentions "prompt engineering", "system prompt", "few-shot examples", "prompt
+  optimization", "Claude API prompting", "prompt best practices", "adaptive thinking", "effort", "xhigh
+  effort", "structured outputs", or asks how to get better results from Claude -- even if they don't use
+  those exact terms.
 ---
 
 # Prompt Engineering for Claude
 
-This skill covers prompt engineering techniques for Claude's latest models: Claude Opus 4.6, Claude Sonnet 4.6, and Claude Haiku 4.5. Use it to help users write, improve, debug, or migrate prompts for the Claude API.
+This skill covers prompt engineering techniques for Claude's latest models: Claude Opus 4.8, Claude Sonnet 5, Claude Haiku 4.5, and the Claude Fable 5 / Mythos 5 family. Use it to help users write, improve, debug, or migrate prompts for the Claude API.
+
+The general principles below apply across all current models. A few models have behavior distinct enough that Anthropic maintains dedicated guidance pages -- Claude Fable 5 / Mythos 5, Claude Sonnet 5, and Claude Opus 4.8 -- covering response length, effort/thinking-depth calibration, tool-use triggering, literal instruction following, subagent control, and design defaults. Point users to those pages when they need model-specific tuning beyond what's here.
 
 ## How to use this skill
 
@@ -21,7 +25,7 @@ The core principles below cover the most common prompting patterns. For deeper d
 - `references/tool-use.md` -- Explicit action prompts, parallel tool calling, proactive vs conservative action
 - `references/thinking-reasoning.md` -- Adaptive thinking, extended thinking, effort parameter, overthinking control
 - `references/agentic-systems.md` -- Long-horizon reasoning, state tracking, subagent orchestration, safety, research patterns
-- `references/migration-guide.md` -- Migrating from older Claude models, Sonnet 4.5 to 4.6, effort settings
+- `references/migration-guide.md` -- Migrating between Claude model generations, effort settings, `budget_tokens` deprecation
 
 Read these on demand based on the user's question. Do not load all of them upfront.
 
@@ -89,7 +93,7 @@ A role in the system prompt focuses behavior and tone:
 
 ```python
 client.messages.create(
-    model="claude-opus-4-6",
+    model="claude-opus-4-8",
     max_tokens=1024,
     system="You are a helpful coding assistant specializing in Python.",
     messages=[{"role": "user", "content": "How do I sort a list of dictionaries by key?"}],
@@ -117,16 +121,17 @@ When working with large documents:
 For apps that need Claude to identify itself or use specific model strings:
 
 ```
-The assistant is Claude, created by Anthropic. The current model is Claude Opus 4.6.
+The assistant is Claude, created by Anthropic. The current model is Claude Opus 4.8.
 ```
 
 For LLM-powered apps needing model strings:
 
 ```
-When an LLM is needed, default to Claude Opus 4.6. The exact model string is claude-opus-4-6.
+When an LLM is needed, please default to Claude Opus 4.8 unless the user requests
+otherwise. The exact model string for Claude Opus 4.8 is claude-opus-4-8.
 ```
 
-Available model IDs: `claude-opus-4-6`, `claude-sonnet-4-6`, `claude-haiku-4-5-20251001`.
+Available model IDs: `claude-opus-4-8`, `claude-sonnet-5`, `claude-haiku-4-5-20251001`, `claude-fable-5`.
 
 ---
 
@@ -235,14 +240,14 @@ Interpret creatively and make unexpected choices.
 
 ---
 
-## Key behavioral notes for Claude 4.6
+## Key behavioral notes for current models
 
-These are important behavioral differences in Claude 4.6 that affect prompt design:
+These behavioral traits of the current generation (Opus 4.5 through 4.8, Sonnet 4.6/5, Haiku 4.5, Fable 5 / Mythos 5) affect prompt design:
 
 1. **More concise by default** -- may skip verbal summaries after tool calls. If you want summaries, ask explicitly.
-2. **Prefilled responses deprecated** -- no more prefilling the last assistant turn. Use structured outputs, XML tags, or direct instructions instead. See `references/output-formatting.md`.
-3. **Adaptive thinking** -- uses `thinking: {type: "adaptive"}` instead of manual `budget_tokens`. Control depth via the `effort` parameter. See `references/thinking-reasoning.md`.
-4. **More proactive tool use** -- prompts that previously encouraged aggressive tool use may now cause overtriggering. Dial back "MUST use this tool" language.
+2. **Prefilled responses no longer supported** -- starting with the Claude 4.6 models and Claude Mythos Preview, prefilling the last assistant turn returns a 400 error. Use structured outputs, XML tags, or direct instructions instead. See `references/output-formatting.md`.
+3. **Adaptive thinking** -- Opus 4.6/4.7/4.8 and Sonnet 4.6 use `thinking: {type: "adaptive"}` and control depth via the `effort` parameter instead of manual `budget_tokens`. On Fable 5 / Mythos 5, thinking is always on and adaptive is the only mode. `budget_tokens` is deprecated and returns a 400 error on Opus 4.7+, Fable 5, and Mythos 5. See `references/thinking-reasoning.md`.
+4. **Precise instruction following on tool use** -- "can you suggest changes" yields suggestions, not edits; be explicit when you want action. Prompts that previously fought undertriggering may now cause overtriggering, so dial back "MUST use this tool" language.
 5. **Strong subagent instincts** -- may spawn subagents when a direct approach would suffice. Guide when subagents are/aren't warranted. See `references/agentic-systems.md`.
 6. **Overengineering tendency** -- may add abstractions, extra files, or flexibility that wasn't requested. Use the minimize-overengineering prompt pattern above.
 
@@ -256,4 +261,4 @@ When helping a user with prompts:
 2. **Diagnose the issue** -- is the output too verbose? Wrong format? Not using tools? Hallucinating? Refusing?
 3. **Apply the relevant principle** -- start with core principles, then check reference files for the specific domain.
 4. **Show, don't just tell** -- provide a concrete rewritten prompt, not just abstract advice. Explain what changed and why.
-5. **Consider the model** -- techniques differ between Opus 4.6, Sonnet 4.6, and Haiku 4.5. Check `references/migration-guide.md` for model-specific guidance.
+5. **Consider the model** -- techniques differ between Opus 4.8, Sonnet 5, Haiku 4.5, and the Fable 5 / Mythos 5 family. Check `references/migration-guide.md` for model-specific guidance.

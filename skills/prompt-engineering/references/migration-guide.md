@@ -1,17 +1,27 @@
 # Migration Guide
 
-Model-specific guidance for migrating prompts between Claude versions, with a focus on Sonnet 4.5 to Sonnet 4.6 and general Claude 4.6 migration.
+Guidance for migrating prompts between Claude generations, up through Opus 4.8, Sonnet 5, and the Fable 5 / Mythos 5 family.
 
 ## Table of contents
 
-- [General migration to Claude 4.6](#general-migration-to-claude-46)
-- [Sonnet 4.5 to Sonnet 4.6](#sonnet-45-to-sonnet-46)
+- [Model-specific guidance pages](#model-specific-guidance-pages)
+- [General migration to the current generation](#general-migration-to-the-current-generation)
+- [budget_tokens across models](#budget_tokens-across-models)
+- [Sonnet migrations (4.5 -> 4.6 -> 5)](#sonnet-migrations-45---46---5)
 - [Vision capabilities](#vision-capabilities)
 - [Frontend design](#frontend-design)
 
 ---
 
-## General migration to Claude 4.6
+## Model-specific guidance pages
+
+A few models behave distinctly enough that Anthropic maintains dedicated prompting pages. When a user needs tuning beyond the general principles here, point them to the page for their target model:
+
+- **Claude Fable 5 / Mythos 5** -- effort levels, instruction following, long-run progress claims, memory systems, and the `reasoning_extraction` refusal category.
+- **Claude Sonnet 5** -- response length, effort/thinking-depth calibration, tool-use triggering, literal instruction following, design and frontend defaults.
+- **Claude Opus 4.8** -- response length, effort/thinking-depth calibration, tool-use triggering, literal instruction following, subagent control, design and frontend defaults.
+
+## General migration to the current generation
 
 Key changes when migrating from earlier generations:
 
@@ -21,13 +31,25 @@ Key changes when migrating from earlier generations:
 
 3. **Request features explicitly** -- animations and interactive elements should be explicitly requested.
 
-4. **Update thinking configuration** -- Claude 4.6 uses adaptive thinking (`thinking: {type: "adaptive"}`) instead of manual `budget_tokens`. Use the effort parameter to control depth.
+4. **Update thinking configuration** -- current models use adaptive thinking (`thinking: {type: "adaptive"}`) with the `effort` parameter instead of manual `budget_tokens`. See the boundary table below.
 
-5. **Migrate away from prefilled responses** -- deprecated in Claude 4.6. See `output-formatting.md` for alternatives.
+5. **Migrate away from prefilled responses** -- no longer supported starting with the Claude 4.6 models and Mythos Preview (returns a 400 error). See `output-formatting.md` for alternatives.
 
-6. **Tune anti-laziness prompting** -- previous prompts encouraging thoroughness or aggressive tool use may cause overtriggering. Dial back forceful language.
+6. **Tune anti-laziness prompting** -- previous prompts encouraging thoroughness or aggressive tool use may cause overtriggering. Dial back forceful language ("CRITICAL: You MUST..." -> "Use this tool when...").
 
-## Sonnet 4.5 to Sonnet 4.6
+## budget_tokens across models
+
+`budget_tokens` is being retired. Migrate any prompt that sets it toward adaptive thinking plus `effort`:
+
+| Models | `budget_tokens` status |
+|--------|------------------------|
+| Sonnet 4.5 and earlier | Supported (manual extended thinking) |
+| Opus 4.6, Sonnet 4.6 | Functional but deprecated; prefer adaptive thinking |
+| Opus 4.7, Opus 4.8, Fable 5, Mythos 5 | Returns a 400 error; use `effort` for depth and `max_tokens` for a hard ceiling |
+
+## Sonnet migrations (4.5 -> 4.6 -> 5)
+
+Claude Sonnet 5 has its own dedicated prompting page (see above) covering response length, effort calibration, and tool-use triggering; consult it when moving from Sonnet 4.6 to Sonnet 5. The Sonnet 4.5 to 4.6 guidance below remains valid for that hop.
 
 Sonnet 4.6 defaults to effort level `high` (Sonnet 4.5 had no effort parameter). You may experience higher latency with the default.
 
@@ -40,7 +62,7 @@ Sonnet 4.6 defaults to effort level `high` (Sonnet 4.5 had no effort parameter).
 
 Set a large max output token budget (64k recommended) at medium or high effort to give room for thinking.
 
-**When to use Opus 4.6 instead:** For the hardest, longest-horizon problems (large-scale migrations, deep research, extended autonomous work).
+**When to use Opus instead:** For the hardest, longest-horizon problems (large-scale migrations, deep research, extended autonomous work), reach for the current Opus (4.8).
 
 ### If not using extended thinking
 
@@ -62,7 +84,7 @@ Extended thinking continues to be supported with no changes needed. Keep thinkin
 
 **For coding use cases** (agentic coding, tool-heavy workflows):
 
-Start with `medium` effort. Reduce to `low` if latency is too high. Increase to `high` or switch to Opus 4.6 for higher intelligence.
+Start with `medium` effort. Reduce to `low` if latency is too high. Increase to `high` or switch to Opus 4.8 for higher intelligence.
 
 ```python
 client.messages.create(
@@ -108,13 +130,13 @@ client.messages.create(
 
 ## Vision capabilities
 
-Claude Opus 4.5 and Opus 4.6 have improved vision, especially with multiple images. They can analyze videos by breaking them into frames.
+The current Opus models (4.5 through 4.8) have improved vision, especially with multiple images, and these gains carry over to computer use. They can analyze videos by breaking them into frames.
 
 Effective technique: give Claude a crop tool or skill. Testing shows consistent uplift when Claude can "zoom" into relevant regions of an image.
 
 ## Frontend design
 
-Claude Opus 4.5 and 4.6 excel at building complex web applications with strong frontend design. Without guidance, they may default to generic patterns ("AI slop" aesthetic).
+The current Opus models (4.5 through 4.8) excel at building complex web applications with strong frontend design. Without guidance, they may default to generic patterns ("AI slop" aesthetic).
 
 ```xml
 <frontend_aesthetics>

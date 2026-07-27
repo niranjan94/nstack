@@ -24,7 +24,7 @@ Claude's latest models excel at long-horizon tasks with exceptional state tracki
 
 ## Context awareness and multi-window workflows
 
-Claude 4.6 and 4.5 models feature context awareness, enabling the model to track its remaining context window throughout a conversation. If using an agent harness that compacts context:
+Claude Sonnet 5, Sonnet 4.6, Sonnet 4.5, and Haiku 4.5 feature context awareness, enabling the model to track its remaining context window (its "token budget") throughout a conversation. If using an agent harness that compacts context:
 
 ```
 Your context window will be automatically compacted as it approaches its limit, allowing
@@ -91,7 +91,7 @@ Session 3 progress:
 
 ## Balancing autonomy and safety
 
-Without guidance, Claude Opus 4.6 may take hard-to-reverse actions (deleting files, force-pushing, posting to external services).
+Without guidance, current models (Opus 4.6 and later) may take hard-to-reverse actions (deleting files, force-pushing, posting to external services).
 
 ```
 Consider the reversibility and potential impact of your actions. You are encouraged to take
@@ -125,12 +125,12 @@ Break down this complex research task systematically.
 
 ## Subagent orchestration
 
-Claude 4.6 has significantly improved native subagent orchestration. It can recognize when tasks benefit from delegation and do so proactively.
+Claude's latest models orchestrate subagents natively. They recognize when tasks benefit from delegation and do so proactively, without explicit instruction.
 
 To take advantage:
 1. Have well-defined subagent tools available
 2. Let Claude orchestrate naturally -- it will delegate without explicit instruction
-3. Watch for overuse -- Claude may spawn subagents when a simpler approach suffices
+3. Watch for overuse -- Opus 4.6 has a strong predilection for subagents and may spawn them where a simpler, direct approach (e.g. a direct grep) is faster and sufficient
 
 If seeing excessive subagent use:
 

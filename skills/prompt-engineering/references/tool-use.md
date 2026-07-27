@@ -7,7 +7,7 @@ Guidance on prompting Claude to use tools effectively, including action bias, pa
 - [Explicit action instructions](#explicit-action-instructions)
 - [Proactive vs conservative action](#proactive-vs-conservative-action)
 - [Parallel tool calling](#parallel-tool-calling)
-- [Overtriggering in Claude 4.6](#overtriggering-in-claude-46)
+- [Overtriggering on current models](#overtriggering-on-current-models)
 
 ---
 
@@ -81,9 +81,9 @@ use placeholders or guess missing parameters in tool calls.
 Execute operations sequentially with brief pauses between each step to ensure stability.
 ```
 
-## Overtriggering in Claude 4.6
+## Overtriggering on current models
 
-Claude Opus 4.5 and Opus 4.6 are more responsive to system prompts than previous models. Prompts designed to reduce undertriggering on tools may now cause overtriggering.
+The current models are more responsive to system prompts than previous ones (this began with Opus 4.5). Prompts designed to reduce undertriggering on tools or skills may now cause overtriggering.
 
 The fix: dial back aggressive language.
 

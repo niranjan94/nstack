@@ -65,7 +65,7 @@ fragmenting information into isolated points.
 
 ## LaTeX output
 
-Claude Opus 4.6 defaults to LaTeX for mathematical expressions. For plain text output:
+Claude's latest models default to LaTeX for mathematical expressions, equations, and technical explanations. For plain text output:
 
 ```
 Format your response in plain text only. Do not use LaTeX, MathJax, or any markup notation
@@ -84,7 +84,7 @@ hierarchy, and engaging animations where appropriate.
 
 ## Migrating away from prefilled responses
 
-Starting with Claude 4.6 models, prefilled responses on the last assistant turn are no longer supported. Here's how to migrate common use cases:
+Starting with the Claude 4.6 models and Claude Mythos Preview, prefilled responses (a partial assistant message on the last assistant turn) are no longer supported -- such requests return a 400 error. Earlier models still support prefills, and adding assistant messages elsewhere in the conversation is unaffected. Here's how to migrate common use cases:
 
 ### Controlling output formatting
 

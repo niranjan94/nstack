@@ -4,8 +4,8 @@ Guidance on configuring and steering Claude's thinking capabilities, including a
 
 ## Table of contents
 
-- [Adaptive thinking (Claude 4.6)](#adaptive-thinking-claude-46)
-- [Extended thinking (Sonnet 4.6, older models)](#extended-thinking-sonnet-46-older-models)
+- [Adaptive thinking](#adaptive-thinking)
+- [Extended thinking and budget_tokens deprecation](#extended-thinking-and-budget_tokens-deprecation)
 - [Effort parameter](#effort-parameter)
 - [Controlling overthinking](#controlling-overthinking)
 - [Prompting thinking behavior](#prompting-thinking-behavior)
@@ -13,24 +13,26 @@ Guidance on configuring and steering Claude's thinking capabilities, including a
 
 ---
 
-## Adaptive thinking (Claude 4.6)
+## Adaptive thinking
 
-Claude Opus 4.6 uses adaptive thinking by default: `thinking: {type: "adaptive"}`. Claude dynamically decides when and how much to think based on two factors:
+Claude Opus 4.6, Opus 4.7, Opus 4.8, and Sonnet 4.6 use adaptive thinking (`thinking: {type: "adaptive"}`), where Claude dynamically decides when and how much to think. On Claude Fable 5 and Mythos 5, thinking is always on and adaptive is the only mode. Claude calibrates its thinking based on two factors:
 
 - **Effort parameter** -- higher effort elicits more thinking
 - **Query complexity** -- harder queries trigger deeper reasoning
 
-On easier queries that don't require thinking, the model responds directly. In internal evaluations, adaptive thinking reliably drives better performance than manual extended thinking.
+On easier queries that don't require thinking, the model responds directly. In internal evaluations, adaptive thinking reliably drives better performance than manual extended thinking, so prefer it for workloads that need agentic behavior: multi-step tool use, complex coding, and long-horizon agent loops.
 
 ```python
 client.messages.create(
-    model="claude-opus-4-6",
+    model="claude-opus-4-8",
     max_tokens=64000,
     thinking={"type": "adaptive"},
-    output_config={"effort": "high"},  # or max, medium, low
+    output_config={"effort": "high"},  # or max, xhigh, medium, low
     messages=[{"role": "user", "content": "..."}],
 )
 ```
+
+On Opus 4.6 through 4.8 and Sonnet 4.6, thinking is off when you omit the `thinking` parameter. On Fable 5 and Mythos 5, thinking is always on whether or not you set it.
 
 The triggering behavior is promptable. If Claude thinks more often than you'd like:
 
@@ -40,16 +42,15 @@ answer quality -- typically for problems that require multi-step reasoning. When
 respond directly.
 ```
 
-## Extended thinking (Sonnet 4.6, older models)
+## Extended thinking and budget_tokens deprecation
 
-Claude Sonnet 4.6 supports both adaptive thinking and manual extended thinking with interleaved mode. Older models use manual thinking with `budget_tokens`.
+Manual extended thinking with `budget_tokens` is being retired. Where it stands:
 
-For Sonnet 4.6, consider adaptive thinking for:
-- Autonomous multi-step agents
-- Computer use agents
-- Bimodal workloads (mix of easy and hard tasks)
+- **Opus 4.6 and Sonnet 4.6** -- `budget_tokens` still functions but is deprecated. Prefer adaptive thinking, or use `max_tokens` as a hard ceiling.
+- **Opus 4.7, Opus 4.8, Fable 5, Mythos 5** -- setting `budget_tokens` returns a **400 error**. There is no manual budget knob; control depth with `effort` and cap total cost with `max_tokens`.
+- **Older models** (Sonnet 4.5 and earlier) -- continue using manual `budget_tokens`.
 
-If adaptive thinking doesn't fit, manual extended thinking with interleaved mode remains supported.
+If you need a hard ceiling on thinking costs on a current model, lower the `effort` setting or set `max_tokens` rather than reaching for `budget_tokens`.
 
 ### Migration from budget_tokens to adaptive
 
@@ -66,7 +67,7 @@ client.messages.create(
 After (adaptive thinking):
 ```python
 client.messages.create(
-    model="claude-opus-4-6",
+    model="claude-opus-4-8",
     max_tokens=64000,
     thinking={"type": "adaptive"},
     output_config={"effort": "high"},
@@ -74,7 +75,7 @@ client.messages.create(
 )
 ```
 
-If not using extended thinking, no changes needed. Thinking is off by default when `thinking` parameter is omitted.
+If you are not using extended thinking, no changes are required. On Opus 4.6 through 4.8 and Sonnet 4.6, thinking is off when the `thinking` parameter is omitted. On Fable 5 and Mythos 5, thinking is always on.
 
 ## Effort parameter
 
@@ -83,15 +84,16 @@ Controls thinking depth for adaptive thinking:
 | Level | Use case |
 |-------|----------|
 | `max` | Hardest problems, maximum quality |
+| `xhigh` | Very demanding tasks that need more reasoning than `high` |
 | `high` | Complex tasks requiring deep reasoning (Sonnet 4.6 default) |
 | `medium` | Most applications, good balance |
 | `low` | High-volume or latency-sensitive workloads |
 
-For Sonnet 4.6 specifically, switching from adaptive to extended thinking with a `budget_tokens` cap provides a hard ceiling on thinking costs while preserving quality.
+Available levels and per-model availability vary -- confirm against the effort documentation for the specific model. If a model is thinking more aggressively than you want, lowering `effort` is the first lever to reach for; `max_tokens` provides a hard ceiling on total output.
 
 ## Controlling overthinking
 
-Claude Opus 4.6 does significantly more upfront exploration than previous models, especially at higher effort settings. If this is undesirable:
+Claude Opus 4.6 and later do significantly more upfront exploration than previous models, especially at higher effort settings. If this is undesirable:
 
 - **Replace blanket defaults with targeted instructions.** Instead of "Default to using [tool]," use "Use [tool] when it would enhance your understanding of the problem."
 - **Remove over-prompting.** Tools that undertriggered previously are likely to trigger appropriately now. "If in doubt, use [tool]" will cause overtriggering.
