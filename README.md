@@ -1,6 +1,6 @@
 # agent-skills
 
-My personal collection of skills I use with AI Agents. Packaged as a [Claude Code plugin](https://docs.anthropic.com/en/docs/claude-code/skills).
+My personal collection of skills I use with AI Agents. 
 
 ## Skills
 
@@ -16,7 +16,9 @@ My personal collection of skills I use with AI Agents. Packaged as a [Claude Cod
 Add this plugin to your Claude Code configuration:
 
 ```bash
-npx skills add niranjan94/agent-skills
+npx skills@latest add niranjan94/nstack
+pnpx skills@latest add niranjan94/nstack
+bunx skills@latest add niranjan94/nstack
 ```
 
 ## Adding a new skill
