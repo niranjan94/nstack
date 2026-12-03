@@ -1,150 +1,153 @@
 ---
 name: pin-github-actions
 description: >
-  Audit and pin GitHub Actions to commit SHAs with version comments, and update outdated actions to their latest releases.
-  Use this skill whenever the user asks about GitHub Actions versions, wants to pin actions to SHAs, check for outdated
-  actions, update CI workflows, harden supply chain security, or audit workflow dependencies. Also trigger when the user
-  mentions "pin actions", "update actions", "latest action versions", "SHA pinning", or anything related to GitHub Actions
-  version management -- even if they don't use those exact words.
+  Pin GitHub Actions to commit SHAs with version comments, resolve the current release of any action, and audit and
+  update existing workflows. Use this skill every time you create a new GitHub Actions workflow or composite action, or
+  add or change a `uses:` line in an existing one, even when the user never mentions pinning or versions, so that every
+  action you write is a current release pinned to its commit instead of a version recalled from memory. Also use it
+  whenever the user asks about GitHub Actions versions, wants to pin actions to SHAs, check for outdated actions, update
+  CI workflows, harden CI supply chain security, or audit workflow dependencies, and when they mention "pin actions",
+  "update actions", "latest action versions", "SHA pinning", "actions.lock", or a compromised action.
 ---
 
 # Pin GitHub Actions
 
-Audit GitHub Actions workflows, check for outdated versions, and pin all external actions to commit SHAs with version comments for supply chain security.
+Pin each external action to a full commit SHA with a version comment. This covers two situations: [writing a workflow or adding an action](#writing-a-workflow-or-adding-an-action), where every new `uses:` line should land pinned to a current release, and [auditing a repository](#auditing-a-repository), where existing references are checked, updated, and pinned.
 
-## Why this matters
-
-Mutable version tags (like `@v4`) can be force-pushed by action maintainers (or attackers who compromise the repo). Pinning to a commit SHA ensures you run exactly the code you audited. The version comment preserves human readability.
-
-## Workflow
-
-### Step 1: Discover workflow files
-
-Find all GitHub Actions workflow and composite action files:
-
-```
-.github/workflows/*.yml
-.github/workflows/*.yaml
-.github/actions/**/*.yml
-.github/actions/**/*.yaml
-```
-
-Use the Glob tool for this.
-
-### Step 2: Extract external action references
-
-Read each file and extract all `uses:` lines. Categorize them:
-
-- **External actions**: `owner/repo@ref` -- these need pinning
-- **Local actions**: `./.github/actions/...` -- skip these
-- **Reusable workflows**: `./.github/workflows/...` -- skip these
-
-For actions already pinned to a SHA (40-char hex string), extract the version from the trailing comment (e.g., `# v4.0.0`) if present. These still need checking for newer versions.
-
-### Step 3: Check latest versions via `gh` CLI
-
-For each unique external action, fetch the latest release tag:
-
-```bash
-gh api repos/{owner}/{repo}/releases/latest --jq '.tag_name'
-```
-
-If the action has no releases (404), try fetching the latest tag instead:
-
-```bash
-gh api repos/{owner}/{repo}/tags --jq '.[0].name'
-```
-
-### Step 4: Compare versions
-
-Compare the current version (from the tag or SHA comment) against the latest release. Categorize each action as:
-
-- **Up to date**: Major version matches latest (e.g., `v6` matches `v6.3.0`)
-- **Outdated**: Major version is behind (e.g., `v3` vs `v4.0.0`)
-- **Already pinned**: SHA-pinned and on the latest major version
-
-Present a summary table to the user showing all actions, their current and latest versions, and status. For example:
-
-```
-| Action | Current | Latest | Status |
-|--------|---------|--------|--------|
-| actions/checkout | v6 | v6.0.2 | OK |
-| docker/setup-buildx-action | v3 | v4.0.0 | OUTDATED |
-```
-
-### Step 5: Handle outdated actions
-
-If any actions have outdated major versions, use the AskUserQuestion tool to confirm whether the user wants to bump them to the latest major version before pinning. Present the specific actions and version changes clearly.
-
-Some major version bumps may have breaking changes -- mention this when asking for confirmation. Group all outdated actions into a single confirmation prompt rather than asking one at a time.
-
-### Step 6: Resolve commit SHAs
-
-For each action (at its target version), resolve the commit SHA:
-
-1. Get the ref SHA:
-   ```bash
-   gh api repos/{owner}/{repo}/git/ref/tags/{tag} --jq '.object.sha'
-   ```
-
-2. Check if it's an annotated tag (which points to a tag object, not a commit) by attempting to dereference:
-   ```bash
-   gh api repos/{owner}/{repo}/git/tags/{sha} --jq '.object.sha'
-   ```
-   - If this returns a SHA: use the dereferenced SHA (it's the actual commit)
-   - If this returns 404: the original SHA is already the commit SHA
-
-This distinction matters because GitHub Actions resolves annotated tags differently, and pinning to the tag object SHA instead of the commit SHA can cause failures.
-
-### Step 7: Apply pins
-
-Replace each `uses:` reference with the pinned format:
+A tag such as `@v4` is mutable. Whoever controls the action's repository, including an attacker who compromises it, can move the tag to different code, and every workflow that references it runs that code on its next run with access to the workflow's secrets. This is how the `tj-actions/changed-files` compromise spread in 2025. A commit SHA cannot be moved. The trailing comment keeps the line readable, and Dependabot and Renovate read it to keep the pin current:
 
 ```yaml
-# Before
-uses: actions/checkout@v6
-
-# After
-uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 ```
 
-Use the Edit tool with `replace_all: true` when the same action appears multiple times in a single file.
+## Check for a lockfile first
 
-For actions that were already pinned to a SHA but had an outdated version, update both the SHA and the version comment.
+If `.github/workflows/actions.lock` exists, the repository uses GitHub's workflow dependency lockfile, and the lockfile already pins each action to a commit. Workflow files are meant to keep readable tags there, so do not rewrite them to SHAs. Run the script without `--write` to find the right versions (`target.tag` for each action), put those full version tags in the workflow files, then run `gh actions-lock` to regenerate the lockfile. The lockfile does not cover calls to reusable workflows in other repositories (`jobs.<job_id>.uses`), so those still need a SHA. Pin them with `--only owner/repo`.
 
-### Step 8: Report
+If there is no lockfile, continue with SHA pinning. Mention the lockfile to the user as an alternative when you present an audit. It also covers transitive dependencies (the actions that an action calls), which SHA pins in a workflow file cannot.
 
-Present a final summary of all changes made:
-- How many actions were pinned
-- How many were updated to newer versions
-- Any actions that couldn't be resolved (and why)
+## The script
 
-### Step 9: Offer a conventional commit
+Resolving and writing the pins is done by `scripts/pin_actions.py` in this skill's directory. It needs `python3` and an authenticated `gh` CLI. Use it instead of recalling versions or copying SHAs by hand, for two reasons. Version numbers from memory are stale: actions release new majors often, and an old major may run on a deprecated runtime. And a 40-character hash that is transcribed wrong either fails the workflow or pins the wrong code.
 
-After presenting the report, offer to create a single, clean [Conventional Commits](https://www.conventionalcommits.org) commit for the changes. Propose a commit message based on what was done. The commit type should reflect the nature of the change:
+With no arguments it scans `.github/workflows/`, `.github/actions/`, and a root `action.yml`. Given file or directory paths, it scans only those. Without `--write` it prints a JSON report and changes nothing.
 
-- If only pinning (no version bumps): `ci: pin github actions to commit SHAs`
-- If versions were bumped: `ci: update and pin github actions to commit SHAs`
-- If a mix, lean toward the more descriptive message
+## Writing a workflow or adding an action
 
-Include a body that lists the actions that were changed. For example:
+1. **Write the `uses:` lines with a placeholder ref.** Any ref works, because the script replaces it. Use `@latest` when you don't know a real tag:
 
+   ```yaml
+   - uses: actions/checkout@latest
+   - uses: astral-sh/setup-uv@latest
+   ```
+
+   If the repository already uses the same action in another workflow, copy that pinned line instead, so the repository stays on one version of each action.
+
+2. **Pin to the current releases.** For a new file, resolve everything in it:
+
+   ```bash
+   python3 <skill-dir>/scripts/pin_actions.py --write --bump-all .github/workflows/new.yml
+   ```
+
+   When adding to an existing workflow, limit the change to the action you added so the rest of the file is untouched:
+
+   ```bash
+   python3 <skill-dir>/scripts/pin_actions.py --write --only owner/repo --bump owner/repo .github/workflows/ci.yml
+   ```
+
+   Releases published in the last 3 days are held back in favor of the previous one, and the entry's `notes` say when that happened.
+
+3. **Check the inputs against the pinned version.** The `with:` inputs you remember may belong to an older major. Read the action's metadata at the commit you just pinned (`target.sha` in the output) and fix any input that was renamed or removed. For a subpath action, the file is `<subpath>/action.yml`.
+
+   ```bash
+   gh api "repos/{owner}/{repo}/contents/action.yml?ref={sha}" --jq .content | base64 -d
+   ```
+
+4. **Confirm and report.** Check `git diff` to see that every new `uses:` line carries a SHA and a version comment. Tell the user which versions were pinned. If the rest of the repository still has unpinned references, say so and offer an audit. Do not rewrite lines the user did not ask you to touch.
+
+The [special cases](#special-cases) below apply here too.
+
+## Auditing a repository
+
+### 1. Audit
+
+Run from the repository root. Nothing is modified.
+
+```bash
+python3 <skill-dir>/scripts/pin_actions.py
 ```
-ci: pin github actions to commit SHAs
 
-Pin external GitHub Actions to commit SHAs for supply chain security.
+The JSON has one entry per distinct reference. Key fields:
 
-Actions pinned:
-- actions/checkout@v6.0.2
-- docker/setup-buildx-action@v4.0.0
+| Field | Meaning |
+| --- | --- |
+| `status` | `ok` pinned and current. `pin` same code, needs a SHA. `update` a newer release exists in the same major version. `fix-comment` SHA is right, comment is missing or wrong. `branch` references a branch. `unverified` SHA matches no version tag. `unresolved` lookup failed. |
+| `current_version` | The most specific version tag pointing at the commit in use |
+| `target` | What `--write` would pin to by default: the newest stable release in the current major that is at least 3 days old |
+| `latest`, `major_update_available` | The newest stable release overall, and whether it is a newer major |
+| `age_days` | Days since that release was published |
+| `comment_matches_sha` | `false` when an existing pin's comment names a version the SHA does not correspond to |
+| `skipped` | References left alone, such as `docker://` images |
+
+### 2. Present the findings
+
+Show a table of action, current version, target, latest, and status. Then call out anything that needs a human decision:
+
+- **Major updates available.** Read the release notes before recommending one (`gh release view <tag> -R owner/repo`) and summarize the breaking changes, such as a new minimum runner version or renamed inputs.
+- **Very new releases.** A release published in the last few days has had little time for a compromise or a regression to be noticed, so the script holds back anything under 3 days old, the same default Dependabot uses. The entry's `notes` say when this happened. Mention it, and use `--min-age 0` or `--pin` only if the user wants the newer release anyway.
+- **`comment_matches_sha: false` or `unverified`.** The pin does not match what its comment claims, or the commit matches no release. It could be a typo, an intentional pin to an unreleased fix, or a commit from a fork. Do not paper over it. Show it and ask.
+- **`branch` references** such as `@main`. Ask whether to move to a release. A few actions are published as branches by design, `dtolnay/rust-toolchain@stable` for example. Pin those to the branch's current commit with `--pin owner/repo=<branch>`.
+- **`unresolved`.** Usually a private or renamed repository, or a typo.
+
+Ask for all of these decisions in one message. If nothing needs a decision, go straight to applying.
+
+### 3. Apply
+
+```bash
+python3 <skill-dir>/scripts/pin_actions.py --write [options]
 ```
 
-Use the AskUserQuestion tool to confirm with the user before committing. Show them the proposed message and let them adjust it. If they decline, that's fine -- the file changes are already applied.
+| Option | Effect |
+| --- | --- |
+| (none) | Pin every action to the newest stable release within its current major version |
+| `--keep-versions` | Pin at the exact versions in use, with no updates |
+| `--bump owner/repo` | Allow that action to move to its latest release across a major version. `--bump-all` does this for every action |
+| `--pin owner/repo=ref` | Pin that action to an exact tag, or to the current head of a branch |
+| `--skip owner/repo` | Leave that action untouched |
+| `--only owner/repo` | Limit the run to that action |
+| `--min-age DAYS` | Change the 3-day cooldown for new releases. `0` disables it |
+| `path ...` | Scan only these files or directories |
 
-## Edge cases
+The output gains a `changes` list of before and after lines. Entries with status `branch`, `unverified`, or `unresolved` are never changed unless a `--pin` or `--bump` names them. Quoting, indentation, line endings, and any extra text in a trailing comment are preserved.
 
-- **Actions with no GitHub releases**: Fall back to tags. If no tags either, warn the user and skip.
-- **Pre-release versions**: Ignore pre-releases; only use stable releases. Check the `prerelease` field if unsure.
-- **Monorepo actions** (e.g., `aws-actions/amazon-ecr-login`): These work fine with the standard flow since each action repo has its own releases.
-- **Actions pinned to a branch** (e.g., `@main`): Flag these to the user as needing attention -- they should be pinned to a specific version first.
-- **Docker container actions** (e.g., `uses: docker://image:tag`): Skip these entirely.
+### 4. Verify and report
+
+Review `git diff` to confirm that only `uses:` lines changed, then run the audit once more. Everything that was meant to be pinned should now be `ok`. Report how many references were pinned, which versions changed, and what was left alone and why.
+
+Then check for follow-ups and mention the ones that apply:
+
+- **Keeping pins current.** Pins go stale without automation. If the repository has no `.github/dependabot.yml` entry for the `github-actions` ecosystem and no Renovate config, suggest adding one.
+- **Enforcement.** The repository and organization Actions settings have a "Require actions to be pinned to a full-length commit SHA" policy, which makes unpinned references fail.
+
+### 5. Offer a commit
+
+Offer to commit the change and show the proposed message. Use Conventional Commits unless the repository follows another convention: `ci: pin github actions to commit SHAs`, or `ci: update and pin github actions to commit SHAs` when versions changed, with a body listing the actions and versions. Commit only after the user agrees.
+
+## Special cases
+
+- **Reusable workflows that verify their own ref.** The SLSA generators under `slsa-framework/slsa-github-generator` must be referenced as `@vX.Y.Z`. Pinning them to a SHA breaks provenance verification. Pass `--skip slsa-framework/slsa-github-generator` and tell the user why it stays on a tag.
+- **Container actions** (`uses: docker://image:tag`). The script skips them. They can be pinned by image digest (`docker://image@sha256:...`). Mention this and leave them unless the user asks.
+- **Local actions** (`./path` or `$/path`) run the repository's own code and need no pin. A local composite action's own `uses:` lines are scanned like any workflow.
+- **Subpath actions** such as `github/codeql-action/init@v3` resolve against the repository named by the first two path segments. The script handles this.
+- **Pre-releases** are never chosen as a target. Use `--pin` to select one deliberately.
+
+## Without the script
+
+If `python3` is unavailable, resolve each reference directly. This returns the commit for any tag, annotated or lightweight, and for branches:
+
+```bash
+gh api repos/{owner}/{repo}/commits/{ref} --jq .sha
+gh api repos/{owner}/{repo}/releases --jq '.[] | select(.prerelease or .draft | not) | .tag_name'
+```
+
+Without `gh`, `git ls-remote --tags https://github.com/{owner}/{repo}` lists tags. For an annotated tag, use the SHA on the line ending in `^{}`, which is the commit. The other line is the tag object, which is not a commit and must not be used as the pin. Copy each SHA with care and resolve it a second time after editing to confirm it.
