@@ -2,6 +2,8 @@
 
 Behavioral differences and prompting patterns for Claude Sonnet 5: effort, adaptive thinking defaults, tool use, and migration from Claude Sonnet 4.6.
 
+**Previous-generation model.** This file reflects Anthropic's guide for this model and was spot-checked against the current guide by section heading on 2026-12-03. For current models and the API constraints shared by all Claude models, see `../anthropic.md`.
+
 ## Table of contents
 
 - [Positioning](#positioning)

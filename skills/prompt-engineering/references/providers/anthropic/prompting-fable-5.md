@@ -2,6 +2,8 @@
 
 Behavioral differences and prompting patterns for Claude Fable 5 and Claude Mythos 5: effort, instruction following, long runs, memory, and scaffolding changes.
 
+**Previous-generation model.** This file reflects Anthropic's guide for this model and was spot-checked against the current guide by section heading on 2026-12-03. For current models and the API constraints shared by all Claude models, see `../anthropic.md`.
+
 ## Table of contents
 
 - [Positioning and capability improvements](#positioning-and-capability-improvements)
@@ -129,6 +131,8 @@ confirmed approaches alike, including why they mattered. Don't save what the rep
 history already records; update an existing note rather than creating a duplicate; delete
 notes that turn out to be wrong.
 ```
+
+Treat these rules as a starting point, not a fixed protocol. Anthropic's later testing found that rigid memory rules can remove much of the benefit for strong models, which do better when told what memory is for and left to judge what is worth keeping. See `../../agentic-systems.md`.
 
 To bootstrap from existing history:
 

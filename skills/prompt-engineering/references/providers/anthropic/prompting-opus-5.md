@@ -2,6 +2,8 @@
 
 Behavioral differences and prompting patterns for Claude Opus 5: response verbosity, agentic narration, task scoping, subagent delegation, self-correction, and thinking-disabled artifacts.
 
+**Previous-generation model.** This file reflects Anthropic's guide for this model and was spot-checked against the current guide by section heading on 2026-12-03. For current models and the API constraints shared by all Claude models, see `../anthropic.md`.
+
 ## Table of contents
 
 - [Positioning and capability improvements](#positioning-and-capability-improvements)
@@ -12,6 +14,7 @@ Behavioral differences and prompting patterns for Claude Opus 5: response verbos
 - [Controlling subagent spawning](#controlling-subagent-spawning)
 - [Self-correction](#self-correction)
 - [Running with thinking disabled](#running-with-thinking-disabled)
+- [Reasoning in the response](#reasoning-in-the-response)
 
 ---
 
@@ -22,7 +25,7 @@ Opus 5 is built for complex agentic coding and enterprise work, with particular 
 Improvements most relevant to prompting:
 
 - **Agentic coding:** strongest on difficult tasks (multi-file features, larger refactors, end-to-end feature work). Completes full tasks rather than leaving stubs, and performs best when given the complete task specification up front and left to run.
-- **Code review and bug-finding:** high precision and recall; additional findings are mostly real issues. Accuracy holds at lower effort, supporting a fast pass at review time and a thorough pass later. If your review prompt says "only report high-severity issues" or "be conservative," the model follows it literally and reports less -- ask it to report everything and filter in a separate pass (see the code review harness guidance in `tool-use.md`).
+- **Code review and bug-finding:** high precision and recall; additional findings are mostly real issues. Accuracy holds at lower effort, supporting a fast pass at review time and a thorough pass later. If your review prompt says "only report high-severity issues" or "be conservative," the model follows it literally and reports less -- ask it to report everything and filter in a separate pass (see the review harness guidance in `../../tool-use.md`).
 - **Efficiency at lower effort:** `low` and `medium` effort produce strong quality at a fraction of the tokens and latency. Start with the default (`high`), then use `low`/`medium` liberally as the primary cost/latency control wherever quality holds, stepping up to `xhigh` for demanding coding and agentic work. Re-run an effort sweep if you carried defaults over from a prior model.
 - **Vision:** strong on charts, documents, diagrams, and UI replication. Re-validate prompt-side vision workarounds tuned for prior models; they may no longer be needed. Vision is strongest when the model can iteratively analyze, crop, and visually verify -- tool use is a more cost-effective lever than thinking alone.
 - **Long-context:** 1M token context window as both default and maximum, with consistent instruction following, tool calling, and reasoning throughout.
@@ -123,3 +126,7 @@ response.
 ```
 
 Instructions that call out thinking tags by name are less effective than this general form; avoid naming them specifically.
+
+## Reasoning in the response
+
+Prompts, skills, and tool descriptions that ask Opus 5 to write out its thinking or reasoning, verbatim or in a fixed format, might be declined with the `reasoning_extraction` refusal category. Remove such instructions, including reasoning fields in schemas and tool inputs, and read reasoning through the API's thinking display settings instead. See `../anthropic.md`.

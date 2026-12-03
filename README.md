@@ -9,7 +9,7 @@ My personal collection of skills I use with AI Agents.
 | [guided-learning](skills/guided-learning/SKILL.md) | Socratic learning companion that guides toward understanding instead of giving answers, with optional progress tracking |
 | [pin-github-actions](skills/pin-github-actions/SKILL.md) | Audit and pin GitHub Actions to commit SHAs with version comments for supply chain security |
 | [postgres-explorer](skills/postgres-explorer/SKILL.md) | Explore and query PostgreSQL databases in strict read-only mode via psql |
-| [prompt-engineering](skills/prompt-engineering/SKILL.md) | Prompt engineering guide for Claude's latest models (Opus 4.6, Sonnet 4.6, Haiku 4.5) |
+| [prompt-engineering](skills/prompt-engineering/SKILL.md) | Model-agnostic prompt engineering guide for frontier models from OpenAI, Anthropic, Google, xAI, Meta, and others |
 
 ## Installation
 
