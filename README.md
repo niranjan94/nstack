@@ -1,4 +1,4 @@
-# agent-skills
+# nstack
 
 My personal collection of skills I use with AI Agents. 
 
