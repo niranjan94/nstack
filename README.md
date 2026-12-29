@@ -16,6 +16,7 @@ My personal collection of skills I use with AI Agents.
 | [postgres-explorer](skills/postgres-explorer/SKILL.md) | Explore and query PostgreSQL databases via psql in a session that is read-only from the first statement |
 | [prompt-engineering](skills/prompt-engineering/SKILL.md) | Model-agnostic prompt engineering guide for frontier models from OpenAI, Anthropic, Google, xAI, Meta, and others |
 | [review-loop](skills/review-loop/SKILL.md) | Say "review loop" to have a second model review a change until it approves: Gemini Neon for simple changes, GPT Sol for complex or risky ones |
+| [test-audit](skills/test-audit/SKILL.md) | Audit a test suite, then cut junk tests, repair false guards, and fill real gaps after you approve the report. Runs only when you invoke it by name |
 
 ### PR workflow
 
