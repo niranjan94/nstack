@@ -1,6 +1,6 @@
 ---
 name: review-loop
-description: Have a second model review the current change in a loop until it approves, using Gemini Neon for simple changes and GPT Sol for complex or risky ones. Use this when the user says "review loop", "sol loop", or "neon loop", or asks for a second-model review of a change, and when full-stop or full-send reaches its review step.
+description: Have a second model review the current change in a bounded loop until its real findings are settled, using Gemini Neon for simple changes and GPT Sol for complex or risky ones. Use this when the user says "review loop", "sol loop", or "neon loop", or asks for a second-model review of a change, and when full-stop or full-send reaches its review step.
 metadata:
   credits:
     source: t3dotgg/tstack
@@ -13,7 +13,7 @@ metadata:
 
 Have a second model review the change, fix what it gets right, and push back on what it gets wrong. A model from another provider catches mistakes that the author's model tends to repeat when it reviews itself.
 
-The goal is a correct change of about the same size. If review fixes start to grow the diff meaningfully, stop and check with the user.
+The goal is a correct change of about the same size, not an `APPROVE`. A model asked to find problems will often keep finding them, so the loop may never reach a clean verdict. What decides the outcome is whether any real finding is still open. If review fixes start to grow the diff meaningfully, stop and check with the user, or under `full-stop` or `full-send`, cut back to the smallest fixes that resolve the real findings.
 
 ## Reviewer
 
@@ -35,7 +35,7 @@ If Neon is unavailable, use Sol and say so. If Sol is unavailable for a change t
 
 ## Budget
 
-Run up to 3 rounds, or up to 5 when the change touches security, auth, permissions, money, data loss, migrations, or concurrency, or when the user asks for more. Stop early once the reviewer approves or a round finds only nits.
+Run up to 3 rounds, or up to 5 when the change touches security, auth, permissions, money, data loss, migrations, or concurrency, or when the user asks for more. These are limits, not targets. Stop early once the reviewer approves, a round finds only nits, or a round only repeats findings you already answered without adding evidence. Do not add rounds or change code you believe is correct just to get an approval.
 
 ## 1. Scope
 
@@ -76,15 +76,28 @@ Then rerun the checks and compare `git diff --shortstat <base>` with the size yo
 
 ## 4. Later rounds
 
-Run another round only if a blocker or `should` is still open or disputed, or if behavior changed since the last review. Edits to docs, comments, or formatting do not need one.
+Run another round only if a blocker or `should` is still open, if the reviewer has not yet answered your evidence on a disputed one, or if behavior changed since the last review. Edits to docs, comments, or formatting do not need one.
 
 Send the original brief, what you fixed or disputed with the evidence, and the diff since the last round. Ask the reviewer to check only the open findings and the changed code, and to mark each earlier ID as `resolved` or `still open: <reason>`.
 
 ## 5. Finish
 
-- **Approved:** no blocker or `should` is open on the current diff.
-- **Not approved:** the rounds ran out, or you and the reviewer are stuck. Summarize both sides in 2-3 lines each and let the user decide.
+Judge the outcome from the findings on the current diff, whatever the last verdict line says:
+
+- **Approved:** the reviewer approved, or found only nits.
+- **Settled:** the reviewer did not approve, but every blocker and `should` is either fixed and proven, or disproved with evidence that the reviewer saw and did not counter with anything new. A fix made after the last round counts if it is small and a check proves it. This passes the review, the same as an approval.
+- **Unsettled:** a real blocker or `should` is still open, a larger fix has not been reviewed, or a dispute comes down to judgment instead of evidence. A disputed blocker on a change that qualifies for 5 rounds because of its risk also lands here, since you should not overrule the reviewer alone on those. Summarize both sides in 2-3 lines each and let the user decide, unless `full-stop` or `full-send` is running.
+
+Running out of rounds is not an outcome in itself. Sort what is left into one of these three.
+
+Under `full-stop` or `full-send`, the user has delegated these decisions, so do not stop to ask because the loop did not converge. Resolve an unsettled review yourself and continue:
+
+- **A finding you agree is real:** fix it and prove the fix, even if the rounds have run out. Never ship a known blocker or `should` as a disagreement.
+- **A larger fix nobody has reviewed:** prove it as thoroughly as the original change.
+- **A dispute:** recheck it against the code with fresh eyes, then decide. If you still cannot tell who is right, take the reviewer's fix when it is small and safe, and otherwise keep the version that is easier to revert.
+
+Report each of these calls with both sides, so the user can revisit it.
 
 Do not push during the loop. Push afterwards only if the user or the calling skill asked for it.
 
-Report the verdict, rounds, model used and why it was picked, diff size before and after, what changed, and which findings you declined. Keep this in the conversation. The PR does not need to mention the review.
+Report the outcome, rounds, model used and why it was picked, diff size before and after, what changed, and which findings you declined. If it settled without approval, say so plainly and list each disputed finding with the evidence against it. Keep this in the conversation. The PR does not need to mention the review.

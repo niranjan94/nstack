@@ -24,7 +24,7 @@ It does not cover merging, enabling auto-merge, entering a merge queue, or pushi
 
 1. **Finish the change.** Create a branch if you are on the default branch. Make the smallest change that solves the goal.
 2. **Prove it.** Verify every behavior the diff changes: a before and after reproduction, the repository's checks, or the running app for UI and runtime work. Save the output or screenshots, since the PR needs them as evidence. Delete temporary tests unless they clear the repository's bar for permanent ones.
-3. **Rebase and review.** Rebase onto the latest default branch, commit, and run `review-loop`. Reviewing before the PR exists keeps the back and forth out of its history. Continue once the reviewer approves. Running out of rounds is not approval, so treat it as a blocker.
+3. **Rebase and review.** Rebase onto the latest default branch, commit, and run `review-loop`. Reviewing before the PR exists keeps the back and forth out of its history. If it does not converge, do not stop to ask. Resolve what is left as `review-loop` describes, then continue.
 4. **Open the PR.** Use `file-pr`.
 5. **Babysit it.** Use `babysit-pr` until CI and the review bots are done. Prove each fix before pushing it. If a fix changes behavior beyond a small correction, run one more `review-loop` round on it.
 6. **Stop at the gate.** Check the gate below, stop watching, and hand off.
@@ -33,7 +33,7 @@ It does not cover merging, enabling auto-merge, entering a merge queue, or pushi
 
 Confirm all of this against live GitHub, on the latest commit:
 
-- The proof and the approved review cover the whole diff.
+- The proof covers the whole diff, `review-loop` has run, and no finding you agree is a real blocker or `should` is still open.
 - Required checks are green, and every review bot has finished. Each finding is fixed or dismissed with a reason.
 - No human review still requests changes, and no review thread is unresolved.
 - The PR is open, not a draft, not titled `WIP:`, up to date with its base, and mergeable.
@@ -48,6 +48,6 @@ When the PR is open and the user disagrees, asks for changes, or questions the d
 
 ## Handoff
 
-Report the PR link, head SHA, state (ready, waiting on human approval, or blocked), proof, review outcome, remaining risks, and the decisions you made along the way. State that the PR is unmerged.
+Report the PR link, head SHA, state (ready, waiting on human approval, or blocked), proof, review outcome (including any finding you overruled and why), remaining risks, and the decisions you made along the way. State that the PR is unmerged.
 
-If you are blocked, stop watching the PR and ask the user with the harness's question tool, giving the PR link, the blocker, and options with your recommendation first. Being blocked means the change cannot be proven, the review did not end in approval, the goal is ambiguous, the PR has become obsolete, a reply to a person needs approval under `leaving-comments`, or the next step is out of scope, such as touching production or deleting data. Decide everything else yourself.
+If you are blocked, stop watching the PR and ask the user with the harness's question tool, giving the PR link, the blocker, and options with your recommendation first. Being blocked means the change cannot be proven, the goal is ambiguous, the PR has become obsolete, a reply to a person needs approval under `leaving-comments`, or the next step is out of scope, such as touching production or deleting data. A review that did not converge is not a blocker. Decide everything else yourself.

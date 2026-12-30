@@ -15,7 +15,7 @@ My personal collection of skills I use with AI Agents.
 | [pin-github-actions](skills/pin-github-actions/SKILL.md) | Pin GitHub Actions to commit SHAs with version comments when writing or changing workflows, and audit and update existing ones, using a bundled resolver script |
 | [postgres-explorer](skills/postgres-explorer/SKILL.md) | Explore and query PostgreSQL databases via psql in a session that is read-only from the first statement |
 | [prompt-engineering](skills/prompt-engineering/SKILL.md) | Model-agnostic prompt engineering guide for frontier models from OpenAI, Anthropic, Google, xAI, Meta, and others |
-| [review-loop](skills/review-loop/SKILL.md) | Say "review loop" to have a second model review a change until it approves: Gemini Neon for simple changes, GPT Sol for complex or risky ones |
+| [review-loop](skills/review-loop/SKILL.md) | Say "review loop" to have a second model review a change in a bounded loop until its real findings are settled: Gemini Neon for simple changes, GPT Sol for complex or risky ones |
 | [test-audit](skills/test-audit/SKILL.md) | Audit a test suite, then cut junk tests, repair false guards, and fill real gaps after you approve the report. Runs only when you invoke it by name |
 
 ### PR workflow
